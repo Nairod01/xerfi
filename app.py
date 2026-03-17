@@ -2,6 +2,7 @@
 import io
 import os
 import traceback
+from urllib.parse import quote
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
@@ -65,7 +66,7 @@ async def rebrand_endpoint(file: UploadFile = File(...)):
     return StreamingResponse(
         output,
         media_type=PPTX_MIME,
-        headers={"Content-Disposition": f'attachment; filename="{out_filename}"'},
+        headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(out_filename)}"},
     )
 
 
