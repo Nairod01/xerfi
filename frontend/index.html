@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XERFI — PPT Rebranding Tool</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Red+Hat+Display:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="header-inner">
+      <div class="logo-block">
+        <div class="logo-mark">
+          <span>XE</span>
+          <span>RFI</span>
+        </div>
+        <div class="logo-tagline">Where insight drives action</div>
+      </div>
+      <h1 class="app-title">PPT Rebranding Tool</h1>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main>
+    <p class="intro">
+      Rebrandez n'importe quel fichier PowerPoint aux couleurs XERFI,
+      ou générez un masterdeck vierge avec les 9 templates officiels.
+    </p>
+
+    <div class="cards-grid">
+
+      <!-- Card: Rebrand -->
+      <section class="card" id="card-rebrand">
+        <div class="card-header">
+          <span class="card-icon">⟳</span>
+          <h2>Rebrand un PPT existant</h2>
+        </div>
+        <p class="card-desc">
+          Uploadez votre fichier <code>.pptx</code> — couleurs, polices et logo
+          seront remplacés selon la charte XERFI.
+        </p>
+
+        <div id="drop-zone" role="button" tabindex="0"
+             aria-label="Zone de dépôt de fichier PowerPoint">
+          <div class="drop-icon">📂</div>
+          <p class="drop-text">Glissez votre <strong>.pptx</strong> ici</p>
+          <p class="drop-sub">ou cliquez pour parcourir</p>
+          <input type="file" id="file-input" accept=".pptx" hidden />
+        </div>
+
+        <div id="file-info" class="file-info hidden">
+          <span class="file-name" id="file-name"></span>
+          <span class="file-size" id="file-size"></span>
+        </div>
+
+        <div id="progress-wrap" class="progress-wrap hidden">
+          <div class="progress-bar-track">
+            <div class="progress-bar-fill" id="progress-fill"></div>
+          </div>
+          <span class="progress-label" id="progress-label">Envoi…</span>
+        </div>
+
+        <button class="btn btn-primary" id="btn-rebrand" disabled>
+          Rebrand →
+        </button>
+
+        <div id="rebrand-status" class="status-msg hidden"></div>
+      </section>
+
+      <!-- Card: Masterdeck -->
+      <section class="card" id="card-masterdeck">
+        <div class="card-header">
+          <span class="card-icon">✦</span>
+          <h2>Masterdeck vierge</h2>
+        </div>
+        <p class="card-desc">
+          Générez un fichier PowerPoint avec les <strong>9 templates XERFI</strong>
+          prêts à remplir&nbsp;: titre, section, sommaire, texte, split, cards, chart, contact.
+        </p>
+
+        <div class="masterdeck-preview">
+          <div class="preview-slides">
+            <div class="preview-slide dark">Titre</div>
+            <div class="preview-slide section">01<br/><small>Section</small></div>
+            <div class="preview-slide dark-list">Sommaire</div>
+            <div class="preview-slide light">Texte</div>
+            <div class="preview-slide split">Split A</div>
+            <div class="preview-slide split-r">Split B</div>
+            <div class="preview-slide cards">Cards</div>
+            <div class="preview-slide chart">Chart</div>
+            <div class="preview-slide contact">Contact</div>
+          </div>
+        </div>
+
+        <button class="btn btn-secondary" id="btn-masterdeck">
+          Générer le masterdeck →
+        </button>
+
+        <div id="masterdeck-status" class="status-msg hidden"></div>
+      </section>
+
+    </div>
+
+    <!-- Fonts notice -->
+    <div class="notice">
+      <strong>Note :</strong> Pour un rendu optimal, installez les polices
+      <a href="https://fonts.google.com/specimen/Red+Hat+Display" target="_blank" rel="noopener">Red Hat Display</a>
+      et
+      <a href="https://fonts.google.com/specimen/Inter" target="_blank" rel="noopener">Inter</a>
+      sur votre machine avant d'ouvrir le fichier dans PowerPoint.
+    </div>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="alert" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
