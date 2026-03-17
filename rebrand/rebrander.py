@@ -194,13 +194,35 @@ def _rebrand_line(shape):
 # Text rebranding
 # ---------------------------------------------------------------------------
 
+def _patch_rprs_in_elem(elem, font_name: str, is_title: bool):
+    """Patch all <a:rPr> and <a:endParaRPr> elements inside a paragraph."""
+    for tag in ("a:rPr", "a:endParaRPr"):
+        for rPr in elem.iter(qn(tag)):
+            try:
+                latin = rPr.find(qn("a:latin"))
+                if latin is None:
+                    latin = etree.SubElement(rPr, qn("a:latin"))
+                latin.set("typeface", font_name)
+                if is_title:
+                    rPr.set("b", "1")
+            except Exception:
+                pass
+
+
 def _rebrand_text_frame(tf, is_title: bool = False):
     font_name = FONT_TITLE if is_title else FONT_BODY
     try:
+        # ── 0. Patch txBody-level listStyle defPPr/defRPr ────────────────────
+        try:
+            txBody = tf._txBody
+            for lstStyle in txBody.iter(qn("a:lstStyle")):
+                for defPPr in lstStyle.iter(qn("a:defPPr")):
+                    _set_para_default_font(defPPr, font_name, bold=is_title)
+        except Exception:
+            pass
+
         for para in tf.paragraphs:
             # ── 1. Force font at paragraph default-run-props level ──────────
-            # This ensures text with no explicit runs (inherited) also gets
-            # the correct font.
             _set_para_default_font(para._p, font_name, bold=is_title)
 
             # ── 2. Force font on every explicit run ──────────────────────────
@@ -229,17 +251,8 @@ def _rebrand_text_frame(tf, is_title: bool = False):
                 except Exception:
                     pass
 
-            # ── 3. Also patch any <a:rPr> elements in this paragraph via XML ─
-            for rPr in para._p.iter(qn("a:rPr")):
-                try:
-                    latin = rPr.find(qn("a:latin"))
-                    if latin is None:
-                        latin = etree.SubElement(rPr, qn("a:latin"))
-                    latin.set("typeface", font_name)
-                    if is_title:
-                        rPr.set("b", "1")
-                except Exception:
-                    pass
+            # ── 3. Patch <a:rPr> and <a:endParaRPr> via XML ─────────────────
+            _patch_rprs_in_elem(para._p, font_name, is_title)
 
     except Exception:
         pass
@@ -416,7 +429,7 @@ def _rebrand_background(slide):
 def _enforce_margins(shape, slide_w: int, slide_h: int):
     """
     Move / resize a shape so it stays within the XERFI 12.91 mm safe area.
-    Groups are skipped (their children use relative coordinates).
+    Groups and large background shapes are skipped.
     The logo shape is exempt.
     """
     if getattr(shape, "name", "") == "XERFI_LOGO":
@@ -426,6 +439,13 @@ def _enforce_margins(shape, slide_w: int, slide_h: int):
             return
     except Exception:
         return
+
+    # Exempt large background-filling shapes (covers >55% of slide in either dim)
+    try:
+        if shape.width > slide_w * 0.55 or shape.height > slide_h * 0.55:
+            return
+    except Exception:
+        pass
 
     m = CONTENT_MARGIN
     try:
@@ -492,29 +512,20 @@ def _add_logo(slide, slide_height: int):
 
     tf = shape.text_frame
     tf.word_wrap = False
-    tf.margin_left = Inches(0.05)
-    tf.margin_right = Inches(0.05)
-    tf.margin_top = Inches(0.04)
-    tf.margin_bottom = Inches(0.02)
+    tf.margin_left = Inches(0.08)
+    tf.margin_right = Inches(0.08)
+    tf.margin_top = Inches(0.07)
+    tf.margin_bottom = Inches(0.0)
 
     tf.clear()
-    para1 = tf.paragraphs[0]
-    para1.alignment = PP_ALIGN.CENTER
-    r1 = para1.add_run()
-    r1.text = "XE"
-    r1.font.name = FONT_TITLE
-    r1.font.bold = True
-    r1.font.size = Pt(13)
-    r1.font.color.rgb = C["turquoise_clair"]
-
-    para2 = tf.add_paragraph()
-    para2.alignment = PP_ALIGN.CENTER
-    r2 = para2.add_run()
-    r2.text = "RFI"
-    r2.font.name = FONT_TITLE
-    r2.font.bold = True
-    r2.font.size = Pt(13)
-    r2.font.color.rgb = C["turquoise_clair"]
+    para = tf.paragraphs[0]
+    para.alignment = PP_ALIGN.CENTER
+    r = para.add_run()
+    r.text = "XERFI"
+    r.font.name = FONT_TITLE
+    r.font.bold = True
+    r.font.size = Pt(15)
+    r.font.color.rgb = C["turquoise_clair"]
 
 
 # ---------------------------------------------------------------------------

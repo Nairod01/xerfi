@@ -55,8 +55,8 @@ SLIDE_H = Inches(7.5)
 # ---------------------------------------------------------------------------
 # Logo
 # ---------------------------------------------------------------------------
-LOGO_W = Inches(0.8)
-LOGO_H = Inches(0.65)
+LOGO_W = Inches(1.1)
+LOGO_H = Inches(0.36)
 LOGO_MARGIN = Inches(0.2)
 
 # Safe content area: 12.91 mm from every edge

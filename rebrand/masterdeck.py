@@ -15,6 +15,11 @@ from .brand import (
     CHART_COLORS,
 )
 
+# Light placeholder background — very light navy tint, XERFI-compatible
+_PHOTO_BG_LIGHT = RGBColor(0xd8, 0xdc, 0xf2)   # light lavender-blue
+_PHOTO_BG_DARK  = RGBColor(0x0e, 0x1a, 0x52)    # deep navy variant
+_PHOTO_TEXT     = RGBColor(0x7a, 0x88, 0xcc)     # soft blue for "[Photo]"
+
 # ---------------------------------------------------------------------------
 # Low-level helpers
 # ---------------------------------------------------------------------------
@@ -47,7 +52,7 @@ def _rect(slide, left, top, width, height, fill_color: RGBColor | None = None,
     return shape
 
 
-def _textbox(slide, left, top, width, height) :
+def _textbox(slide, left, top, width, height):
     return slide.shapes.add_textbox(left, top, width, height)
 
 
@@ -74,27 +79,37 @@ def _add_logo(slide, slide_height: int):
 
     tf = shape.text_frame
     tf.word_wrap = False
-    tf.margin_left  = Inches(0.05)
-    tf.margin_right = Inches(0.05)
-    tf.margin_top   = Inches(0.04)
+    tf.margin_left  = Inches(0.08)
+    tf.margin_right = Inches(0.08)
+    tf.margin_top   = Inches(0.07)
+    tf.margin_bottom = Inches(0.0)
 
-    p1 = tf.paragraphs[0]
-    p1.alignment = PP_ALIGN.CENTER
-    _run(p1, "XE", FONT_TITLE, Pt(13), True, C["turquoise_clair"])
+    p = tf.paragraphs[0]
+    p.alignment = PP_ALIGN.CENTER
+    _run(p, "XERFI", FONT_TITLE, Pt(15), True, C["turquoise_clair"])
 
-    p2 = tf.add_paragraph()
-    p2.alignment = PP_ALIGN.CENTER
-    _run(p2, "RFI", FONT_TITLE, Pt(13), True, C["turquoise_clair"])
+
+def _photo_placeholder(slide, left, top, width, height, dark: bool = False):
+    """Branded photo placeholder rectangle with centered "[Photo]" label."""
+    bg_color = _PHOTO_BG_DARK if dark else _PHOTO_BG_LIGHT
+    _rect(slide, left, top, width, height, bg_color)
+    # Centered label
+    lbl = _textbox(slide, left + Inches(0.1), top + (height - Inches(0.4)) / 2,
+                   width - Inches(0.2), Inches(0.4))
+    p = lbl.text_frame.paragraphs[0]
+    p.alignment = PP_ALIGN.CENTER
+    _run(p, "[ Photo ]", FONT_BODY, Pt(13), False, _PHOTO_TEXT, italic=True)
 
 
 def _logo_client_placeholder(slide, right_x, top_y):
     """Circle placeholder for client logo, top-right."""
     diam = Inches(0.9)
     left = right_x - diam - Inches(0.25)
-    top  = top_y + Inches(0.15)
+    top  = top_y + Inches(0.2)
     circ = slide.shapes.add_shape(9, left, top, diam, diam)  # OVAL
-    circ.fill.background()
-    circ.line.color.rgb = C["bleu_profond"]
+    circ.fill.solid()
+    circ.fill.fore_color.rgb = _PHOTO_BG_LIGHT
+    circ.line.color.rgb = C["bleu_vif"]
     circ.line.width = Pt(1.5)
     tf = circ.text_frame
     tf.word_wrap = True
@@ -111,63 +126,70 @@ def _slide_titre(prs: Presentation):
     slide = _blank_slide(prs)
     W, H = SLIDE_W, SLIDE_H
 
-    # Full-slide dark overlay (represents photo background)
-    bg = _rect(slide, 0, 0, W, H, C["bleu_profond"])
+    # Full-bleed background: bleu profond on left, deep dark on right (photo zone)
+    _rect(slide, 0, 0, W * 0.5, H, C["bleu_profond"])
+    _rect(slide, W * 0.5, 0, W * 0.5, H, _PHOTO_BG_DARK)
 
-    # Lighter overlay strip in centre-right to suggest photo area
-    _rect(slide, W * 0.45, 0, W * 0.55, H, RGBColor(0x0d, 0x1a, 0x55))
+    # Subtle turquoise accent bar along the very top
+    _rect(slide, 0, 0, W, Inches(0.07), C["turquoise_clair"])
 
-    # XERFI logo block — centered top
-    logo_w = Inches(1.8)
-    logo_h = Inches(1.5)
+    # XERFI large logo block — top-center
+    logo_w = Inches(2.4)
+    logo_h = Inches(0.72)
     logo_left = (W - logo_w) / 2
-    logo_top  = Inches(0.8)
+    logo_top  = Inches(0.6)
 
     logo_bg = _rect(slide, logo_left, logo_top, logo_w, logo_h, C["noir"])
     tf = logo_bg.text_frame
-    tf.margin_top = Inches(0.1)
-    p1 = tf.paragraphs[0]
-    p1.alignment = PP_ALIGN.CENTER
-    _run(p1, "XE", FONT_TITLE, Pt(30), True, C["turquoise_clair"])
-    p2 = tf.add_paragraph()
-    p2.alignment = PP_ALIGN.CENTER
-    _run(p2, "RFI", FONT_TITLE, Pt(30), True, C["turquoise_clair"])
+    tf.margin_top   = Inches(0.14)
+    tf.margin_left  = Inches(0.1)
+    tf.margin_right = Inches(0.1)
+    p = tf.paragraphs[0]
+    p.alignment = PP_ALIGN.CENTER
+    _run(p, "XERFI", FONT_TITLE, Pt(34), True, C["turquoise_clair"])
 
-    # Semi-transparent panel (title block)
-    panel_left  = W * 0.30
-    panel_top   = H * 0.42
-    panel_w     = W * 0.42
-    panel_h     = H * 0.42
+    # Title panel — centered, slightly below mid
+    panel_left = W * 0.12
+    panel_top  = H * 0.40
+    panel_w    = W * 0.76
+    panel_h    = H * 0.45
 
-    panel = _rect(slide, panel_left, panel_top, panel_w, panel_h,
-                  RGBColor(0x19, 0x25, 0x6f))
+    _rect(slide, panel_left, panel_top, panel_w, panel_h,
+          RGBColor(0x19, 0x25, 0x6f))
 
-    # Title placeholder text
-    tb_title = _textbox(slide, panel_left + Inches(0.2), panel_top + Inches(0.15),
-                        panel_w - Inches(0.4), Inches(0.9))
-    p = tb_title.text_frame.paragraphs[0]
-    _run(p, "TITRE DE LA PRÉSENTATION", FONT_TITLE, Pt(28), True, C["blanc"])
+    # Turquoise left accent stripe on panel
+    _rect(slide, panel_left, panel_top, Inches(0.08), panel_h, C["turquoise_clair"])
+
+    # Title text
+    tb_title = _textbox(slide,
+                        panel_left + Inches(0.28), panel_top + Inches(0.18),
+                        panel_w - Inches(0.4), Inches(1.1))
+    tf = tb_title.text_frame
+    tf.word_wrap = True
+    p = tf.paragraphs[0]
+    _run(p, "TITRE DE LA PRÉSENTATION", FONT_TITLE, Pt(32), True, C["blanc"])
 
     # Date
-    tb_date = _textbox(slide, panel_left + Inches(0.2), panel_top + Inches(1.1),
-                       panel_w - Inches(0.4), Inches(0.4))
+    tb_date = _textbox(slide,
+                       panel_left + Inches(0.28), panel_top + Inches(1.35),
+                       panel_w - Inches(0.4), Inches(0.38))
     p = tb_date.text_frame.paragraphs[0]
-    _run(p, "MOIS XXXX", FONT_BODY, Pt(16), False, C["blanc"])
+    _run(p, "MOIS XXXX", FONT_BODY, Pt(16), False, C["turquoise_clair"])
 
-    # Presenter block with turquoise left border
-    border_left = panel_left + Inches(0.2)
-    border_top  = panel_top + Inches(1.7)
-    _rect(slide, border_left, border_top, Inches(0.05), Inches(0.7),
-          C["turquoise_clair"])
+    # Separator
+    _rect(slide, panel_left + Inches(0.28), panel_top + Inches(1.82),
+          panel_w - Inches(0.56), Inches(0.025), C["turquoise_clair"])
 
-    tb_presenter = _textbox(slide, border_left + Inches(0.15), border_top,
-                            panel_w - Inches(0.45), Inches(0.7))
+    # Presenter block
+    tb_presenter = _textbox(slide,
+                            panel_left + Inches(0.28), panel_top + Inches(1.96),
+                            panel_w - Inches(0.56), Inches(0.7))
     tf = tb_presenter.text_frame
     tf.word_wrap = True
     p1 = tf.paragraphs[0]
-    _run(p1, "Prénom Nom", FONT_BODY, Pt(14), True, C["blanc"])
+    _run(p1, "Prénom Nom", FONT_BODY, Pt(15), True, C["blanc"])
     p2 = tf.add_paragraph()
-    _run(p2, "Fonction", FONT_BODY, Pt(12), False, C["blanc"])
+    _run(p2, "Fonction — Xerfi", FONT_BODY, Pt(13), False, C["turquoise_clair"])
 
     slide.name = "01 — Titre"
     return slide
@@ -182,40 +204,39 @@ def _slide_section(prs: Presentation):
     W, H = SLIDE_W, SLIDE_H
 
     # Left half: white
-    _rect(slide, 0, 0, W * 0.45, H, C["blanc"])
+    _rect(slide, 0, 0, W * 0.48, H, C["blanc"])
 
-    # Right half: suggest photo (grey placeholder)
-    _rect(slide, W * 0.45, 0, W * 0.55, H, RGBColor(0xcc, 0xcc, 0xcc))
-    tb_ph = _textbox(slide, W * 0.55, H * 0.45, W * 0.3, Inches(0.4))
-    p = tb_ph.text_frame.paragraphs[0]
-    p.alignment = PP_ALIGN.CENTER
-    _run(p, "[ Photo ]", FONT_BODY, Pt(14), False, RGBColor(0x88, 0x88, 0x88))
+    # Right half: photo placeholder
+    _photo_placeholder(slide, W * 0.48, 0, W * 0.52, H, dark=False)
 
-    # Navy panel spanning center
-    panel_left = W * 0.15
-    panel_top  = H * 0.38
-    panel_w    = W * 0.62
-    panel_h    = H * 0.24
+    # Top accent bar
+    _rect(slide, 0, 0, W * 0.48, Inches(0.07), C["turquoise_clair"])
+
+    # Navy panel spanning the split line
+    panel_left = W * 0.12
+    panel_top  = H * 0.36
+    panel_w    = W * 0.68
+    panel_h    = H * 0.28
     _rect(slide, panel_left, panel_top, panel_w, panel_h, C["bleu_profond"])
 
-    # Large turquoise number
-    tb_num = _textbox(slide, panel_left + Inches(0.2), panel_top - Inches(0.05),
-                      Inches(1.6), panel_h + Inches(0.1))
+    # Large turquoise section number
+    tb_num = _textbox(slide, panel_left + Inches(0.22), panel_top - Inches(0.1),
+                      Inches(1.8), panel_h + Inches(0.15))
     p = tb_num.text_frame.paragraphs[0]
     p.alignment = PP_ALIGN.CENTER
-    _run(p, "01", FONT_TITLE, Pt(64), True, C["turquoise_clair"])
+    _run(p, "01", FONT_TITLE, Pt(72), True, C["turquoise_clair"])
 
     # Section title
-    tb_title = _textbox(slide, panel_left + Inches(2.0), panel_top + Inches(0.1),
-                        panel_w - Inches(2.2), Inches(0.65))
+    tb_title = _textbox(slide, panel_left + Inches(2.2), panel_top + Inches(0.1),
+                        panel_w - Inches(2.45), Inches(0.75))
     p = tb_title.text_frame.paragraphs[0]
-    _run(p, "Titre de la section", FONT_TITLE, Pt(28), True, C["blanc"])
+    _run(p, "Titre de la section", FONT_TITLE, Pt(30), True, C["blanc"])
 
     # Subtitle
-    tb_sub = _textbox(slide, panel_left + Inches(2.0), panel_top + Inches(0.75),
-                      panel_w - Inches(2.2), Inches(0.35))
+    tb_sub = _textbox(slide, panel_left + Inches(2.2), panel_top + Inches(0.88),
+                      panel_w - Inches(2.45), Inches(0.38))
     p = tb_sub.text_frame.paragraphs[0]
-    _run(p, "Sous-titre", FONT_BODY, Pt(15), True, C["blanc"])
+    _run(p, "Sous-titre ou accroche", FONT_BODY, Pt(16), False, C["turquoise_clair"])
 
     _add_logo(slide, H)
     slide.name = "02 — Section divider"
@@ -230,16 +251,19 @@ def _slide_sommaire(prs: Presentation):
     slide = _blank_slide(prs)
     W, H = SLIDE_W, SLIDE_H
 
-    # Dark background
+    # Background: bleu profond
     _rect(slide, 0, 0, W, H, C["bleu_profond"])
 
-    # Title
-    tb = _textbox(slide, Inches(0.6), Inches(0.5), Inches(8), Inches(0.9))
-    p = tb.text_frame.paragraphs[0]
-    _run(p, "SOMMAIRE", FONT_TITLE, Pt(46), True, C["turquoise_clair"])
+    # Right accent band in turquoise
+    _rect(slide, W - Inches(0.18), 0, Inches(0.18), H, C["turquoise_clair"])
 
-    # Turquoise horizontal line under title
-    _rect(slide, Inches(0.6), Inches(1.45), Inches(10), Inches(0.04),
+    # Title
+    tb = _textbox(slide, Inches(0.65), Inches(0.48), Inches(9), Inches(0.88))
+    p = tb.text_frame.paragraphs[0]
+    _run(p, "SOMMAIRE", FONT_TITLE, Pt(48), True, C["turquoise_clair"])
+
+    # Turquoise line under title
+    _rect(slide, Inches(0.65), Inches(1.42), W - Inches(1.0), Inches(0.05),
           C["turquoise_clair"])
 
     # 5 numbered items
@@ -250,22 +274,24 @@ def _slide_sommaire(prs: Presentation):
         ("04", "Planning & organisation"),
         ("05", "Conditions & prochaines étapes"),
     ]
-    start_y = Inches(1.7)
-    item_h  = (H - start_y - Inches(0.5)) / len(items)
+    start_y = Inches(1.65)
+    item_h  = (H - start_y - Inches(0.55)) / len(items)
 
     for i, (num, label) in enumerate(items):
         y = start_y + i * item_h
-        # Number in turquoise
-        tb_num = _textbox(slide, Inches(0.6), y, Inches(0.8), item_h)
+        # Number chip: turquoise bg
+        chip = _rect(slide, Inches(0.65), y + Inches(0.08),
+                     Inches(0.72), Inches(0.44), C["turquoise_clair"])
+        tb_num = _textbox(slide, Inches(0.65), y + Inches(0.06),
+                          Inches(0.72), Inches(0.48))
         p = tb_num.text_frame.paragraphs[0]
-        _run(p, num, FONT_TITLE, Pt(22), True, C["turquoise_clair"])
-        # Separator
-        _rect(slide, Inches(1.5), y + Inches(0.12), Inches(0.03), Inches(0.3),
-              C["turquoise_clair"])
+        p.alignment = PP_ALIGN.CENTER
+        _run(p, num, FONT_TITLE, Pt(20), True, C["bleu_profond"])
         # Label
-        tb_label = _textbox(slide, Inches(1.65), y, Inches(9), item_h)
+        tb_label = _textbox(slide, Inches(1.55), y, Inches(10.0), item_h)
         p = tb_label.text_frame.paragraphs[0]
-        _run(p, label, FONT_BODY, Pt(20), False, C["blanc"])
+        p.alignment = PP_ALIGN.LEFT
+        _run(p, label, FONT_BODY, Pt(21), False, C["blanc"])
 
     _add_logo(slide, H)
     slide.name = "03 — Sommaire"
@@ -283,22 +309,30 @@ def _slide_texte(prs: Presentation):
     # White background
     _rect(slide, 0, 0, W, H, C["blanc"])
 
+    # Left accent bar
+    _rect(slide, 0, 0, Inches(0.12), H, C["bleu_profond"])
+
     # Title
-    tb_title = _textbox(slide, Inches(0.5), Inches(0.35), W - Inches(1.0), Inches(0.9))
-    p = tb_title.text_frame.paragraphs[0]
+    tb_title = _textbox(slide, Inches(0.5), Inches(0.32),
+                        W - Inches(0.9), Inches(0.92))
+    tf = tb_title.text_frame
+    tf.word_wrap = True
+    p = tf.paragraphs[0]
     _run(p, "Titre de la slide", FONT_TITLE, Pt(46), True, C["bleu_profond"])
 
     # Turquoise line under title
-    _rect(slide, Inches(0.5), Inches(1.3), W - Inches(1.0), Inches(0.04),
+    _rect(slide, Inches(0.5), Inches(1.28), W - Inches(1.0), Inches(0.05),
           C["turquoise_clair"])
 
     # Subtitle
-    tb_sub = _textbox(slide, Inches(0.5), Inches(1.45), W - Inches(1.0), Inches(0.4))
+    tb_sub = _textbox(slide, Inches(0.5), Inches(1.42),
+                      W - Inches(1.0), Inches(0.42))
     p = tb_sub.text_frame.paragraphs[0]
     _run(p, "Sous-titre ou contexte", FONT_BODY, Pt(18), False, C["bleu_vif"])
 
     # Body text
-    tb_body = _textbox(slide, Inches(0.5), Inches(2.0), W - Inches(1.0), H - Inches(2.8))
+    tb_body = _textbox(slide, Inches(0.5), Inches(1.98),
+                       W - Inches(1.0), H - Inches(2.78))
     tf = tb_body.text_frame
     tf.word_wrap = True
     bullets = [
@@ -309,9 +343,9 @@ def _slide_texte(prs: Presentation):
     ]
     for i, bullet in enumerate(bullets):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.space_before = Pt(8)
-        _run(p, "• ", FONT_BODY, Pt(20), True, C["turquoise_clair"])
-        _run(p, bullet, FONT_BODY, Pt(20), False, C["bleu_profond"])
+        p.space_before = Pt(10)
+        _run(p, "▸  ", FONT_BODY, Pt(18), True, C["turquoise_clair"])
+        _run(p, bullet, FONT_BODY, Pt(18), False, C["bleu_profond"])
 
     _add_logo(slide, H)
     slide.name = "04 — Texte simple"
@@ -326,26 +360,38 @@ def _slide_split_a(prs: Presentation):
     slide = _blank_slide(prs)
     W, H = SLIDE_W, SLIDE_H
 
-    split = W * 0.62
+    split = W * 0.60
 
     # Left: white
     _rect(slide, 0, 0, split, H, C["blanc"])
 
     # Right: blue panel
-    _rect(slide, split, 0, W - split, H, C["bleu_vif"])
+    _rect(slide, split, 0, W - split, H, C["bleu_profond"])
+
+    # Top accent bar (left side only)
+    _rect(slide, 0, 0, split, Inches(0.07), C["turquoise_clair"])
 
     # Title (left)
-    tb_title = _textbox(slide, Inches(0.5), Inches(0.35), split - Inches(0.7), Inches(0.9))
-    p = tb_title.text_frame.paragraphs[0]
+    tb_title = _textbox(slide, Inches(0.5), Inches(0.32),
+                        split - Inches(0.65), Inches(0.95))
+    tf = tb_title.text_frame
+    tf.word_wrap = True
+    p = tf.paragraphs[0]
     _run(p, "Titre de la slide", FONT_TITLE, Pt(40), True, C["bleu_profond"])
 
+    # Turquoise underline
+    _rect(slide, Inches(0.5), Inches(1.3), split - Inches(0.65), Inches(0.05),
+          C["turquoise_clair"])
+
     # Subtitle (left)
-    tb_sub = _textbox(slide, Inches(0.5), Inches(1.25), split - Inches(0.7), Inches(0.35))
+    tb_sub = _textbox(slide, Inches(0.5), Inches(1.44),
+                      split - Inches(0.65), Inches(0.38))
     p = tb_sub.text_frame.paragraphs[0]
-    _run(p, "1.3 – Sous-titre contextuel", FONT_BODY, Pt(16), False, C["bleu_profond"])
+    _run(p, "1.3 – Sous-titre contextuel", FONT_BODY, Pt(16), False, C["bleu_vif"])
 
     # Body (left)
-    tb_body = _textbox(slide, Inches(0.5), Inches(1.75), split - Inches(0.7), H - Inches(2.7))
+    tb_body = _textbox(slide, Inches(0.5), Inches(1.95),
+                       split - Inches(0.65), H - Inches(2.8))
     tf = tb_body.text_frame
     tf.word_wrap = True
     lines = [
@@ -355,19 +401,20 @@ def _slide_split_a(prs: Presentation):
     ]
     for i, line in enumerate(lines):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.space_before = Pt(6)
-        _run(p, line, FONT_BODY, Pt(18), False, C["bleu_profond"])
+        p.space_before = Pt(8)
+        _run(p, "▸  ", FONT_BODY, Pt(17), True, C["turquoise_clair"])
+        _run(p, line, FONT_BODY, Pt(17), False, C["bleu_profond"])
 
     # Right panel content
-    rp_x = split + Inches(0.4)
-    rp_w = W - split - Inches(0.5)
+    rp_x = split + Inches(0.38)
+    rp_w = W - split - Inches(0.48)
 
-    tb_rp_title = _textbox(slide, rp_x, Inches(0.8), rp_w, Inches(0.8))
+    tb_rp_title = _textbox(slide, rp_x, Inches(0.72), rp_w, Inches(0.8))
     p = tb_rp_title.text_frame.paragraphs[0]
-    _run(p, "Éléments clés", FONT_TITLE, Pt(24), True, C["blanc"])
+    _run(p, "Éléments clés", FONT_TITLE, Pt(26), True, C["turquoise_clair"])
 
     # Turquoise line
-    _rect(slide, rp_x, Inches(1.65), rp_w - Inches(0.2), Inches(0.04),
+    _rect(slide, rp_x, Inches(1.58), rp_w - Inches(0.15), Inches(0.04),
           C["turquoise_clair"])
 
     # Right panel items
@@ -378,8 +425,8 @@ def _slide_split_a(prs: Presentation):
         ("→", "Résultat ou indicateur clé 4"),
     ]
     for i, (icon, text) in enumerate(rp_items):
-        y = Inches(1.9) + i * Inches(1.1)
-        tb = _textbox(slide, rp_x, y, rp_w, Inches(0.9))
+        y = Inches(1.78) + i * Inches(1.1)
+        tb = _textbox(slide, rp_x, y, rp_w, Inches(0.92))
         tf = tb.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
@@ -408,35 +455,35 @@ def _slide_split_b(prs: Presentation):
     # Right: white
     _rect(slide, split, 0, W - split, H, C["blanc"])
 
+    # Top accent
+    _rect(slide, split, 0, W - split, Inches(0.07), C["turquoise_clair"])
+
     # Left: title
-    tb_title = _textbox(slide, Inches(0.4), Inches(0.35), split - Inches(0.5), Inches(0.9))
+    tb_title = _textbox(slide, Inches(0.4), Inches(0.35),
+                        split - Inches(0.52), Inches(0.9))
     tf = tb_title.text_frame
     tf.word_wrap = True
     p = tf.paragraphs[0]
     _run(p, "Titre de section", FONT_TITLE, Pt(30), True, C["blanc"])
 
     # Turquoise underline
-    _rect(slide, Inches(0.4), Inches(1.3), split - Inches(0.5), Inches(0.04),
+    _rect(slide, Inches(0.4), Inches(1.3), split - Inches(0.52), Inches(0.05),
           C["turquoise_clair"])
 
     # Left: body text
-    tb_body = _textbox(slide, Inches(0.4), Inches(1.45), split - Inches(0.5), H - Inches(3.5))
+    tb_body = _textbox(slide, Inches(0.4), Inches(1.45),
+                       split - Inches(0.52), H - Inches(4.0))
     tf = tb_body.text_frame
     tf.word_wrap = True
     p = tf.paragraphs[0]
     _run(p,
-         "Description détaillée du contexte ou de la problématique abordée dans cette section de la présentation.",
+         "Description détaillée du contexte ou de la problématique abordée dans cette section.",
          FONT_BODY, Pt(16), False, C["blanc"])
 
-    # Left: photo placeholder
-    ph_top = H - Inches(2.8)
-    _rect(slide, Inches(0.4), ph_top, split - Inches(0.5), Inches(2.2),
-          RGBColor(0x01, 0x3a, 0x8a))
-    tb_ph = _textbox(slide, Inches(0.6), ph_top + Inches(0.8),
-                     split - Inches(0.7), Inches(0.4))
-    p = tb_ph.text_frame.paragraphs[0]
-    p.alignment = PP_ALIGN.CENTER
-    _run(p, "[ Photo ]", FONT_BODY, Pt(13), False, RGBColor(0x99, 0xbb, 0xff))
+    # Left: photo placeholder (dark context)
+    ph_top = H - Inches(2.95)
+    _photo_placeholder(slide, Inches(0.4), ph_top,
+                       split - Inches(0.52), Inches(2.35), dark=True)
 
     # Right: numbered steps
     steps = [
@@ -444,28 +491,31 @@ def _slide_split_b(prs: Presentation):
          "Description concise de la première étape du processus ou de la méthodologie."),
         ("02", "Titre étape 2",
          "Description concise de la deuxième étape avec les éléments clés."),
+        ("03", "Titre étape 3",
+         "Description concise de la troisième étape et ses livrables."),
     ]
     rp_x = split + Inches(0.5)
-    rp_w = W - split - Inches(0.6)
+    rp_w = W - split - Inches(0.65)
+    step_h = (H - Inches(1.1)) / len(steps)
 
     for i, (num, title, body) in enumerate(steps):
-        y = Inches(1.2) + i * Inches(2.5)
+        y = Inches(0.65) + i * step_h
         # Big yellow number
-        tb_num = _textbox(slide, rp_x, y, Inches(1.5), Inches(1.4))
+        tb_num = _textbox(slide, rp_x, y, Inches(1.4), Inches(1.3))
         p = tb_num.text_frame.paragraphs[0]
-        _run(p, num, FONT_TITLE, Pt(72), True, C["jaune"])
+        _run(p, num, FONT_TITLE, Pt(64), True, C["jaune"])
         # Step title
-        tb_st = _textbox(slide, rp_x + Inches(1.6), y + Inches(0.2),
-                         rp_w - Inches(1.6), Inches(0.6))
+        tb_st = _textbox(slide, rp_x + Inches(1.5), y + Inches(0.18),
+                         rp_w - Inches(1.5), Inches(0.55))
         p = tb_st.text_frame.paragraphs[0]
-        _run(p, title, FONT_BODY, Pt(20), True, C["vert_bleu_doux"])
+        _run(p, title, FONT_BODY, Pt(19), True, C["vert_bleu_doux"])
         # Step body
-        tb_sb = _textbox(slide, rp_x + Inches(1.6), y + Inches(0.8),
-                         rp_w - Inches(1.6), Inches(0.9))
+        tb_sb = _textbox(slide, rp_x + Inches(1.5), y + Inches(0.76),
+                         rp_w - Inches(1.5), Inches(0.85))
         tf = tb_sb.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
-        _run(p, body, FONT_BODY, Pt(15), False, C["bleu_profond"])
+        _run(p, body, FONT_BODY, Pt(14), False, C["bleu_profond"])
 
     _logo_client_placeholder(slide, W, 0)
     _add_logo(slide, H)
@@ -483,60 +533,70 @@ def _slide_cards(prs: Presentation):
 
     _rect(slide, 0, 0, W, H, C["blanc"])
 
-    # Title
-    tb_title = _textbox(slide, Inches(0.5), Inches(0.25), W - Inches(1.0), Inches(0.9))
+    # Left accent bar
+    _rect(slide, 0, 0, Inches(0.12), H, C["bleu_profond"])
+
+    # Title + subtitle
+    tb_title = _textbox(slide, Inches(0.5), Inches(0.25),
+                        W - Inches(0.9), Inches(0.88))
     p = tb_title.text_frame.paragraphs[0]
     _run(p, "Titre de la slide", FONT_TITLE, Pt(44), True, C["bleu_profond"])
 
-    card_w = (W - Inches(1.4)) / 2
-    card_h = (H - Inches(2.2)) / 2
-    icon_h = Inches(0.65)
-    title_h = Inches(0.55)
-    body_h  = card_h - icon_h - title_h - Inches(0.1)
+    _rect(slide, Inches(0.5), Inches(1.18), W - Inches(0.9), Inches(0.04),
+          C["turquoise_clair"])
+
+    card_gap  = Inches(0.28)
+    card_w    = (W - Inches(1.28) - card_gap) / 2
+    card_h    = (H - Inches(2.08) - card_gap) / 2
+    icon_h    = Inches(0.62)
+    body_h    = card_h - icon_h
 
     cards = [
-        ("Une démarche d'écoute", "Des études réalisées en co-construction avec chaque client et qui répondent à des besoins tout au long du projet"),
-        ("Un centre d'enquêtes", "Des enquêteurs spécialisés dans le recueil d'informations et de données en milieu professionnel"),
-        ("Le développement de méthodologies", "Des méthodes d'enquête, d'analyse et de traitement statistique éprouvées depuis 27 ans"),
-        ("Des rapports clés en main", "Des supports et modes de restitutions adaptés (présentations, vidéos, tableaux de bord, etc.)"),
+        ("Une démarche d'écoute",
+         "Des études réalisées en co-construction avec chaque client et qui répondent à des besoins tout au long du projet"),
+        ("Un centre d'enquêtes",
+         "Des enquêteurs spécialisés dans le recueil d'informations et de données en milieu professionnel"),
+        ("Le développement de méthodologies",
+         "Des méthodes d'enquête, d'analyse et de traitement statistique éprouvées depuis 27 ans"),
+        ("Des rapports clés en main",
+         "Des supports et modes de restitutions adaptés (présentations, vidéos, tableaux de bord, etc.)"),
     ]
 
     for i, (title, body) in enumerate(cards):
         col = i % 2
         row = i // 2
-        cx = Inches(0.5) + col * (card_w + Inches(0.4))
-        cy = Inches(1.35) + row * (card_h + Inches(0.2))
+        cx = Inches(0.5) + col * (card_w + card_gap)
+        cy = Inches(1.32) + row * (card_h + card_gap)
 
-        # Icon zone (light turquoise background)
-        icon_bg = _rect(slide, cx, cy, icon_h, icon_h,
-                        RGBColor(0xd0, 0xf5, 0xf8))
+        # Icon zone
+        _rect(slide, cx, cy, icon_h, icon_h, RGBColor(0xd0, 0xf5, 0xf8))
         # Black title banner
-        _rect(slide, cx + icon_h, cy, card_w - icon_h, icon_h, C["noir"])
+        _rect(slide, cx + icon_h, cy, card_w - icon_h, icon_h, C["bleu_profond"])
 
-        # Title text in turquoise on black banner
-        tb_ct = _textbox(slide, cx + icon_h + Inches(0.1), cy + Inches(0.06),
+        # Title text
+        tb_ct = _textbox(slide, cx + icon_h + Inches(0.1),
+                         cy + Inches(0.08),
                          card_w - icon_h - Inches(0.15), icon_h - Inches(0.1))
         tf = tb_ct.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
-        _run(p, title, FONT_BODY, Pt(14), True, C["turquoise_clair"])
+        _run(p, title, FONT_BODY, Pt(13), True, C["turquoise_clair"])
 
-        # White body zone
-        _rect(slide, cx, cy + icon_h, card_w, body_h + Inches(0.1),
-              C["blanc"])
+        # Body zone
+        _rect(slide, cx, cy + icon_h, card_w, body_h, C["blanc"])
         # Border
-        border = slide.shapes.add_shape(1, cx, cy, card_w, icon_h + body_h + Inches(0.1))
+        border = slide.shapes.add_shape(1, cx, cy, card_w, card_h)
         border.fill.background()
-        border.line.color.rgb = RGBColor(0xe0, 0xe0, 0xe0)
+        border.line.color.rgb = RGBColor(0xd0, 0xd8, 0xf0)
         border.line.width = Pt(0.75)
 
         # Body text
-        tb_cb = _textbox(slide, cx + Inches(0.1), cy + icon_h + Inches(0.08),
-                         card_w - Inches(0.2), body_h)
+        tb_cb = _textbox(slide, cx + Inches(0.12), cy + icon_h + Inches(0.1),
+                         card_w - Inches(0.22), body_h - Inches(0.14))
         tf = tb_cb.text_frame
         tf.word_wrap = True
         p = tf.paragraphs[0]
-        _run(p, body, FONT_BODY, Pt(13), False, C["bleu_profond"])
+        _run(p, body, FONT_BODY, Pt(12), False, C["bleu_profond"])
 
     _add_logo(slide, H)
     slide.name = "07 — Cards 2×2"
@@ -553,20 +613,25 @@ def _slide_chart(prs: Presentation):
 
     _rect(slide, 0, 0, W, H, C["blanc"])
 
+    # Left accent bar
+    _rect(slide, 0, 0, Inches(0.12), H, C["bleu_profond"])
+
     # Title
-    tb_title = _textbox(slide, Inches(0.5), Inches(0.25), W - Inches(1.0), Inches(0.8))
+    tb_title = _textbox(slide, Inches(0.5), Inches(0.25),
+                        W - Inches(0.9), Inches(0.82))
     p = tb_title.text_frame.paragraphs[0]
     _run(p, "Titre du graphique", FONT_TITLE, Pt(40), True, C["bleu_profond"])
 
     # Turquoise line
-    _rect(slide, Inches(0.5), Inches(1.1), W - Inches(1.0), Inches(0.04),
+    _rect(slide, Inches(0.5), Inches(1.1), W - Inches(0.9), Inches(0.05),
           C["turquoise_clair"])
 
-    # Source note (bottom)
-    tb_src = _textbox(slide, Inches(0.5), H - Inches(0.55), W - Inches(1.5), Inches(0.4))
+    # Source note (bottom left)
+    tb_src = _textbox(slide, Inches(0.5), H - Inches(0.52),
+                      W - Inches(1.5), Inches(0.4))
     p = tb_src.text_frame.paragraphs[0]
     _run(p, "Source : Xerfi | Données XXXX", FONT_BODY, Pt(11), False,
-         RGBColor(0x88, 0x88, 0x88), italic=True)
+         C["bleu_profond"], italic=True)
 
     # Bar chart
     chart_data = ChartData()
@@ -576,9 +641,9 @@ def _slide_chart(prs: Presentation):
     chart_data.add_series("Série C", (15, 18, 22, 19, 27))
 
     chart_left   = Inches(0.5)
-    chart_top    = Inches(1.25)
+    chart_top    = Inches(1.2)
     chart_width  = W - Inches(1.0)
-    chart_height = H - Inches(2.2)
+    chart_height = H - Inches(2.1)
 
     chart_shape = slide.shapes.add_chart(
         XL_CHART_TYPE.COLUMN_CLUSTERED,
@@ -595,7 +660,6 @@ def _slide_chart(prs: Presentation):
         spPr = series._element.find(qn("c:spPr"))
         if spPr is None:
             spPr = etree.SubElement(series._element, qn("c:spPr"))
-        # Remove existing fills
         for tag in ("a:solidFill", "a:gradFill", "a:pattFill", "a:noFill"):
             for el in spPr.findall(qn(tag)):
                 spPr.remove(el)
@@ -607,7 +671,6 @@ def _slide_chart(prs: Presentation):
     for i, series in enumerate(chart.series):
         _set_series_color(series, series_colors[i % len(series_colors)])
 
-    # Remove chart border and set white plot area
     try:
         chart.chart_style = 2
         plot = chart.plots[0]
@@ -628,73 +691,89 @@ def _slide_contact(prs: Presentation):
     slide = _blank_slide(prs)
     W, H = SLIDE_W, SLIDE_H
 
-    split = W * 0.42
+    split = W * 0.44
 
     # Left: white
     _rect(slide, 0, 0, split, H, C["blanc"])
 
-    # Right: blue gradient (simulated with solid bleu vif)
-    _rect(slide, split, 0, W - split, H, C["bleu_vif"])
+    # Right: deep navy (bleu profond)
+    _rect(slide, split, 0, W - split, H, C["bleu_profond"])
+
+    # Right: top turquoise accent
+    _rect(slide, split, 0, W - split, Inches(0.07), C["turquoise_clair"])
+
+    # Left accent bar
+    _rect(slide, 0, 0, Inches(0.12), H, C["bleu_vif"])
 
     # Left: title
-    tb_title = _textbox(slide, Inches(0.5), Inches(0.4), split - Inches(0.6), Inches(0.7))
+    tb_title = _textbox(slide, Inches(0.4), Inches(0.35),
+                        split - Inches(0.55), Inches(0.75))
     p = tb_title.text_frame.paragraphs[0]
     _run(p, "Votre contact", FONT_TITLE, Pt(36), True, C["bleu_profond"])
 
-    # Left: photo placeholder with blue left border
-    ph_left = Inches(0.5)
-    ph_top  = Inches(1.3)
-    ph_w    = split - Inches(1.2)
-    ph_h    = Inches(2.6)
-    # Blue border strip
-    _rect(slide, ph_left, ph_top, Inches(0.08), ph_h, C["bleu_vif"])
-    # Grey photo zone
-    _rect(slide, ph_left + Inches(0.08), ph_top, ph_w - Inches(0.08), ph_h,
-          RGBColor(0xcc, 0xcc, 0xcc))
-    tb_ph = _textbox(slide, ph_left + Inches(0.5), ph_top + ph_h / 2 - Inches(0.2),
-                     ph_w - Inches(0.7), Inches(0.4))
-    p = tb_ph.text_frame.paragraphs[0]
-    p.alignment = PP_ALIGN.CENTER
-    _run(p, "[ Photo ]", FONT_BODY, Pt(13), False, RGBColor(0x88, 0x88, 0x88))
+    # Left: photo placeholder with bleu_vif left border
+    ph_left = Inches(0.4)
+    ph_top  = Inches(1.2)
+    ph_w    = split - Inches(1.0)
+    ph_h    = Inches(2.55)
+    _rect(slide, ph_left, ph_top, Inches(0.09), ph_h, C["bleu_vif"])
+    _photo_placeholder(slide, ph_left + Inches(0.09), ph_top,
+                       ph_w - Inches(0.09), ph_h)
 
     # Contact info
-    info_top = ph_top + ph_h + Inches(0.3)
-    tb_name = _textbox(slide, ph_left, info_top, split - Inches(0.6), Inches(0.55))
+    info_top = ph_top + ph_h + Inches(0.28)
+    tb_name = _textbox(slide, ph_left, info_top,
+                       split - Inches(0.55), Inches(0.55))
     p = tb_name.text_frame.paragraphs[0]
-    _run(p, "Prénom Nom", FONT_BODY, Pt(20), True, C["turquoise_clair"])
+    _run(p, "Prénom Nom", FONT_BODY, Pt(21), True, C["turquoise_clair"])
 
-    tb_role = _textbox(slide, ph_left, info_top + Inches(0.5), split - Inches(0.6), Inches(0.4))
+    tb_role = _textbox(slide, ph_left, info_top + Inches(0.5),
+                       split - Inches(0.55), Inches(0.42))
     p = tb_role.text_frame.paragraphs[0]
     _run(p, "Titre & fonction", FONT_BODY, Pt(16), True, C["bleu_profond"])
 
-    tb_email = _textbox(slide, ph_left, info_top + Inches(0.95), split - Inches(0.6), Inches(0.35))
+    tb_email = _textbox(slide, ph_left, info_top + Inches(0.95),
+                        split - Inches(0.55), Inches(0.38))
     p = tb_email.text_frame.paragraphs[0]
-    _run(p, "prenom.nom@xerfi.fr", FONT_BODY, Pt(15), False, C["bleu_profond"])
+    _run(p, "prenom.nom@xerfi.fr", FONT_BODY, Pt(15), False, C["bleu_vif"])
 
-    # Right: XERFI logo large
+    # Right: XERFI logo large block
     logo_w = Inches(3.0)
-    logo_h = Inches(2.5)
+    logo_h = Inches(0.88)
     logo_left = split + (W - split - logo_w) / 2
-    logo_top  = (H - logo_h) / 2 - Inches(0.5)
+    logo_top  = H / 2 - logo_h - Inches(0.4)
 
     logo_bg = _rect(slide, logo_left, logo_top, logo_w, logo_h, C["noir"])
     tf = logo_bg.text_frame
-    tf.margin_top = Inches(0.15)
-    p1 = tf.paragraphs[0]
-    p1.alignment = PP_ALIGN.CENTER
-    _run(p1, "XE", FONT_TITLE, Pt(52), True, C["turquoise_clair"])
-    p2 = tf.add_paragraph()
-    p2.alignment = PP_ALIGN.CENTER
-    _run(p2, "RFI", FONT_TITLE, Pt(52), True, C["turquoise_clair"])
+    tf.margin_top   = Inches(0.17)
+    tf.margin_left  = Inches(0.12)
+    tf.margin_right = Inches(0.12)
+    p = tf.paragraphs[0]
+    p.alignment = PP_ALIGN.CENTER
+    _run(p, "XERFI", FONT_TITLE, Pt(42), True, C["turquoise_clair"])
+
+    # Turquoise separator
+    sep_top = logo_top + logo_h + Inches(0.22)
+    _rect(slide, logo_left + Inches(0.3), sep_top,
+          logo_w - Inches(0.6), Inches(0.04), C["turquoise_clair"])
 
     # Tagline
-    tb_tag = _textbox(slide, split + Inches(0.4), logo_top + logo_h + Inches(0.25),
+    tb_tag = _textbox(slide, split + Inches(0.35), sep_top + Inches(0.12),
                       W - split - Inches(0.5), Inches(0.6))
     tf = tb_tag.text_frame
     tf.word_wrap = True
     p = tf.paragraphs[0]
     p.alignment = PP_ALIGN.CENTER
     _run(p, "Where insight drives action", FONT_BODY, Pt(18), False, C["blanc"])
+
+    # Right: turquoise accent band bottom
+    _rect(slide, split, H - Inches(0.42), W - split, Inches(0.42),
+          C["turquoise_clair"])
+    tb_site = _textbox(slide, split + Inches(0.3), H - Inches(0.38),
+                       W - split - Inches(0.5), Inches(0.34))
+    p = tb_site.text_frame.paragraphs[0]
+    p.alignment = PP_ALIGN.CENTER
+    _run(p, "www.xerfi.com", FONT_BODY, Pt(13), False, C["bleu_profond"])
 
     _add_logo(slide, H)
     slide.name = "09 — Contact"
