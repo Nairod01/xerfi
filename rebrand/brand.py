@@ -1,6 +1,6 @@
 """XERFI brand constants — single source of truth."""
 import colorsys
-from pptx.util import Pt, Inches, Emu
+from pptx.util import Pt, Inches, Emu, Cm
 from pptx.dml.color import RGBColor
 
 # ---------------------------------------------------------------------------
@@ -58,6 +58,9 @@ SLIDE_H = Inches(7.5)
 LOGO_W = Inches(0.8)
 LOGO_H = Inches(0.65)
 LOGO_MARGIN = Inches(0.2)
+
+# Safe content area: 12.91 mm from every edge
+CONTENT_MARGIN = Cm(1.291)
 
 # ---------------------------------------------------------------------------
 # Color classification helpers

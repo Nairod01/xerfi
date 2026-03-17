@@ -14,6 +14,7 @@ from pptx.enum.shapes import MSO_SHAPE_TYPE, PP_PLACEHOLDER
 from .brand import (
     C, FONT_TITLE, FONT_BODY,
     LOGO_W, LOGO_H, LOGO_MARGIN, SLIDE_W, SLIDE_H,
+    CONTENT_MARGIN, CHART_COLORS,
     closest_brand_fill, closest_brand_text,
 )
 
@@ -34,8 +35,6 @@ def _is_title_placeholder(shape) -> bool:
 
 def _set_solid_fill_xml(parent_el, hex6: str):
     """Set a solid fill on a spPr element via raw XML (for charts)."""
-    ns_a = "http://schemas.openxmlformats.org/drawingml/2006/main"
-    # Remove existing fill children
     for tag in ("a:solidFill", "a:gradFill", "a:pattFill", "a:blipFill", "a:noFill"):
         for el in parent_el.findall(qn(tag)):
             parent_el.remove(el)
@@ -52,7 +51,6 @@ def _resolve_theme_color(shape) -> RGBColor | None:
             return None
         from pptx.enum.dml import MSO_COLOR_TYPE
         if fc.type.name == "THEME":
-            # Map common theme colors to XERFI equivalents
             tc = fc.theme_color
             _theme_map = {
                 MSO_THEME_COLOR.ACCENT_1: C["bleu_vif"],
@@ -73,6 +71,68 @@ def _resolve_theme_color(shape) -> RGBColor | None:
 
 
 # ---------------------------------------------------------------------------
+# XML-level paragraph font helpers
+# ---------------------------------------------------------------------------
+
+def _set_para_default_font(p_elem, font_name: str, bold: bool = False,
+                            color: RGBColor | None = None):
+    """
+    Inject/update <a:defRPr> inside a paragraph's <a:pPr> so that the font
+    applies even to runs that carry no explicit rPr (inherited text).
+    """
+    try:
+        pPr = p_elem.find(qn("a:pPr"))
+        if pPr is None:
+            pPr = etree.Element(qn("a:pPr"))
+            p_elem.insert(0, pPr)
+
+        defRPr = pPr.find(qn("a:defRPr"))
+        if defRPr is None:
+            defRPr = etree.SubElement(pPr, qn("a:defRPr"))
+
+        if bold:
+            defRPr.set("b", "1")
+
+        latin = defRPr.find(qn("a:latin"))
+        if latin is None:
+            latin = etree.SubElement(defRPr, qn("a:latin"))
+        latin.set("typeface", font_name)
+
+        if color is not None:
+            sf = defRPr.find(qn("a:solidFill"))
+            if sf is None:
+                sf = etree.SubElement(defRPr, qn("a:solidFill"))
+            srgb = sf.find(qn("a:srgbClr"))
+            if srgb is None:
+                srgb = etree.SubElement(sf, qn("a:srgbClr"))
+            srgb.set("val", str(color).upper())
+    except Exception:
+        pass
+
+
+def _set_rpr_font(rPr_elem, font_name: str, bold: bool = False,
+                  color: RGBColor | None = None):
+    """Apply font settings directly on an existing <a:rPr> element."""
+    try:
+        rPr_elem.set("b", "1" if bold else "0")
+        latin = rPr_elem.find(qn("a:latin"))
+        if latin is None:
+            latin = etree.SubElement(rPr_elem, qn("a:latin"))
+        latin.set("typeface", font_name)
+
+        if color is not None:
+            sf = rPr_elem.find(qn("a:solidFill"))
+            if sf is None:
+                sf = etree.SubElement(rPr_elem, qn("a:solidFill"))
+            srgb = sf.find(qn("a:srgbClr"))
+            if srgb is None:
+                srgb = etree.SubElement(sf, qn("a:srgbClr"))
+            srgb.set("val", str(color).upper())
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------------------
 # Fill rebranding
 # ---------------------------------------------------------------------------
 
@@ -90,7 +150,6 @@ def _rebrand_fill(shape):
                 new_c = closest_brand_fill(orig[0], orig[1], orig[2])
             except Exception:
                 new_c = _resolve_theme_color(shape) or C["bleu_profond"]
-            # Force via XML to override inherited fills
             spPr = shape._element.find(qn("p:spPr"))
             if spPr is None:
                 spPr = shape._element.find(qn("p:grpSpPr"))
@@ -108,14 +167,11 @@ def _rebrand_fill(shape):
                     orig = stop.color.rgb
                     stop.color.rgb = closest_brand_fill(orig[0], orig[1], orig[2])
             except Exception:
-                # Fallback: set as solid bleu vif
                 try:
                     fill.solid()
                     fill.fore_color.rgb = C["bleu_vif"]
                 except Exception:
                     pass
-
-        # PICTURE / BACKGROUND fills are preserved (title slide photos)
 
     except Exception:
         pass
@@ -139,42 +195,96 @@ def _rebrand_line(shape):
 # ---------------------------------------------------------------------------
 
 def _rebrand_text_frame(tf, is_title: bool = False):
+    font_name = FONT_TITLE if is_title else FONT_BODY
     try:
         for para in tf.paragraphs:
+            # ── 1. Force font at paragraph default-run-props level ──────────
+            # This ensures text with no explicit runs (inherited) also gets
+            # the correct font.
+            _set_para_default_font(para._p, font_name, bold=is_title)
+
+            # ── 2. Force font on every explicit run ──────────────────────────
             for run in para.runs:
-                # Font family
                 try:
-                    run.font.name = FONT_TITLE if is_title else FONT_BODY
+                    run.font.name = font_name
                     if is_title:
                         run.font.bold = True
                 except Exception:
                     pass
-                # Font color — only explicit RGB or theme colors
+
+                # Remap explicit text colors
                 try:
                     from pptx.enum.dml import MSO_COLOR_TYPE
                     ct = run.font.color.type
                     if ct is not None:
                         if ct.name == "RGB":
                             orig = run.font.color.rgb
-                            run.font.color.rgb = closest_brand_text(orig[0], orig[1], orig[2])
+                            run.font.color.rgb = closest_brand_text(
+                                orig[0], orig[1], orig[2]
+                            )
                         elif ct.name == "THEME":
-                            run.font.color.rgb = C["bleu_profond"] if not is_title else C["blanc"]
+                            run.font.color.rgb = (
+                                C["blanc"] if is_title else C["bleu_profond"]
+                            )
                 except Exception:
                     pass
+
+            # ── 3. Also patch any <a:rPr> elements in this paragraph via XML ─
+            for rPr in para._p.iter(qn("a:rPr")):
+                try:
+                    latin = rPr.find(qn("a:latin"))
+                    if latin is None:
+                        latin = etree.SubElement(rPr, qn("a:latin"))
+                    latin.set("typeface", font_name)
+                    if is_title:
+                        rPr.set("b", "1")
+                except Exception:
+                    pass
+
     except Exception:
         pass
 
 
 # ---------------------------------------------------------------------------
-# Chart rebranding
+# Chart rebranding  (series colours + full typography)
 # ---------------------------------------------------------------------------
+
+def _rebrand_chart_txpr(txpr_el, font_name: str,
+                         color: RGBColor | None = None):
+    """
+    Apply XERFI font/color to a <c:txPr> element used in axes,
+    data-labels, and the chart legend.
+    """
+    try:
+        p = txpr_el.find(qn("a:p"))
+        if p is None:
+            p = etree.SubElement(txpr_el, qn("a:p"))
+        _set_para_default_font(p, font_name, color=color)
+
+        # Also patch any existing <a:rPr> elements inside this txPr
+        for rPr in txpr_el.iter(qn("a:rPr")):
+            latin = rPr.find(qn("a:latin"))
+            if latin is None:
+                latin = etree.SubElement(rPr, qn("a:latin"))
+            latin.set("typeface", font_name)
+            if color is not None:
+                sf = rPr.find(qn("a:solidFill"))
+                if sf is None:
+                    sf = etree.SubElement(rPr, qn("a:solidFill"))
+                srgb = sf.find(qn("a:srgbClr"))
+                if srgb is None:
+                    srgb = etree.SubElement(sf, qn("a:srgbClr"))
+                srgb.set("val", str(color).upper())
+    except Exception:
+        pass
+
 
 def _rebrand_chart(chart):
     try:
-        from .brand import CHART_COLORS
+        # ── Series colours ──────────────────────────────────────────────────
         for i, series in enumerate(chart.series):
             color = CHART_COLORS[i % len(CHART_COLORS)]
-            hex6 = str(color)  # RGBColor.__str__ gives 'RRGGBB'
+            hex6 = str(color)
             try:
                 spPr = series._element.find(qn("c:spPr"))
                 if spPr is None:
@@ -182,6 +292,50 @@ def _rebrand_chart(chart):
                 _set_solid_fill_xml(spPr, hex6)
             except Exception:
                 pass
+
+        # ── Chart typography ────────────────────────────────────────────────
+        chart_elem = chart._element
+
+        # Axes labels & titles → Inter, bleu_profond
+        for txpr in chart_elem.iter(qn("c:txPr")):
+            _rebrand_chart_txpr(txpr, FONT_BODY, color=C["bleu_profond"])
+
+        # Chart title → Red Hat Display Bold, bleu_profond
+        for title_el in chart_elem.iter(qn("c:title")):
+            for p in title_el.iter(qn("a:p")):
+                _set_para_default_font(
+                    p, FONT_TITLE, bold=True, color=C["bleu_profond"]
+                )
+            for rPr in title_el.iter(qn("a:rPr")):
+                try:
+                    latin = rPr.find(qn("a:latin"))
+                    if latin is None:
+                        latin = etree.SubElement(rPr, qn("a:latin"))
+                    latin.set("typeface", FONT_TITLE)
+                    rPr.set("b", "1")
+                except Exception:
+                    pass
+
+        # Data-label text inside series → Inter
+        for dLbls in chart_elem.iter(qn("c:dLbls")):
+            for txpr in dLbls.iter(qn("c:txPr")):
+                _rebrand_chart_txpr(txpr, FONT_BODY, color=C["bleu_profond"])
+
+        # Legend text → Inter
+        for legend_el in chart_elem.iter(qn("c:legend")):
+            for txpr in legend_el.iter(qn("c:txPr")):
+                _rebrand_chart_txpr(txpr, FONT_BODY, color=C["bleu_profond"])
+
+        # Plot area background → white
+        for spPr in chart_elem.iter(qn("c:spPr")):
+            parent_tag = spPr.getparent().tag if spPr.getparent() is not None else ""
+            # Only whiten the plot area / chart area background, not series fills
+            if parent_tag in (qn("c:plotArea"), qn("c:chartSpace")):
+                try:
+                    _set_solid_fill_xml(spPr, str(C["blanc"]))
+                except Exception:
+                    pass
+
     except Exception:
         pass
 
@@ -198,7 +352,9 @@ def _rebrand_table(table):
                     fill = cell.fill
                     if fill.type is not None and fill.type.name == "SOLID":
                         orig = fill.fore_color.rgb
-                        fill.fore_color.rgb = closest_brand_fill(orig[0], orig[1], orig[2])
+                        fill.fore_color.rgb = closest_brand_fill(
+                            orig[0], orig[1], orig[2]
+                        )
                 except Exception:
                     pass
                 _rebrand_text_frame(cell.text_frame)
@@ -216,7 +372,6 @@ def _rebrand_shape(shape):
     except Exception:
         return
 
-    # Recurse into groups
     if stype == MSO_SHAPE_TYPE.GROUP:
         try:
             for s in shape.shapes:
@@ -255,6 +410,58 @@ def _rebrand_background(slide):
 
 
 # ---------------------------------------------------------------------------
+# Margin enforcement — 12.91 mm safe area
+# ---------------------------------------------------------------------------
+
+def _enforce_margins(shape, slide_w: int, slide_h: int):
+    """
+    Move / resize a shape so it stays within the XERFI 12.91 mm safe area.
+    Groups are skipped (their children use relative coordinates).
+    The logo shape is exempt.
+    """
+    if getattr(shape, "name", "") == "XERFI_LOGO":
+        return
+    try:
+        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+            return
+    except Exception:
+        return
+
+    m = CONTENT_MARGIN
+    try:
+        # Horizontal
+        if shape.left < m:
+            overflow = m - shape.left
+            shape.left = m
+            new_w = shape.width - overflow
+            if new_w > m:
+                shape.width = new_w
+
+        right = shape.left + shape.width
+        if right > slide_w - m:
+            new_w = slide_w - m - shape.left
+            if new_w > m:
+                shape.width = new_w
+
+        # Vertical
+        if shape.top < m:
+            overflow = m - shape.top
+            shape.top = m
+            new_h = shape.height - overflow
+            if new_h > m:
+                shape.height = new_h
+
+        bottom = shape.top + shape.height
+        if bottom > slide_h - m:
+            new_h = slide_h - m - shape.top
+            if new_h > m:
+                shape.height = new_h
+
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------------------
 # Logo placement
 # ---------------------------------------------------------------------------
 
@@ -274,7 +481,6 @@ def _add_logo(slide, slide_height: int):
     left = LOGO_MARGIN
     top  = slide_height - LOGO_H - LOGO_MARGIN
 
-    # Outer black rectangle
     shape = slide.shapes.add_shape(
         1,  # MSO_SHAPE_TYPE.RECTANGLE
         left, top, LOGO_W, LOGO_H
@@ -282,7 +488,7 @@ def _add_logo(slide, slide_height: int):
     shape.name = "XERFI_LOGO"
     shape.fill.solid()
     shape.fill.fore_color.rgb = C["noir"]
-    shape.line.fill.background()  # no border
+    shape.line.fill.background()
 
     tf = shape.text_frame
     tf.word_wrap = False
@@ -291,17 +497,6 @@ def _add_logo(slide, slide_height: int):
     tf.margin_top = Inches(0.04)
     tf.margin_bottom = Inches(0.02)
 
-    para = tf.paragraphs[0]
-    para.alignment = PP_ALIGN.CENTER
-
-    run = para.add_run()
-    run.text = "XE\u200bRFI"  # Zero-width space to help layout
-    run.font.name = FONT_TITLE
-    run.font.bold = True
-    run.font.size = Pt(16)
-    run.font.color.rgb = C["turquoise_clair"]
-
-    # Two-line version: XE / RFI
     tf.clear()
     para1 = tf.paragraphs[0]
     para1.alignment = PP_ALIGN.CENTER
@@ -328,12 +523,14 @@ def _add_logo(slide, slide_height: int):
 
 def rebrand_presentation(prs: Presentation) -> Presentation:
     """Rebrand all slides in place and return the presentation."""
-    slide_height = prs.slide_height
+    slide_w = prs.slide_width
+    slide_h = prs.slide_height
 
     for slide in prs.slides:
         _rebrand_background(slide)
         for shape in slide.shapes:
             _rebrand_shape(shape)
-        _add_logo(slide, slide_height)
+            _enforce_margins(shape, slide_w, slide_h)
+        _add_logo(slide, slide_h)
 
     return prs
