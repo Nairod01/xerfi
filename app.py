@@ -1,6 +1,7 @@
 """XERFI PPT Rebranding — FastAPI server."""
 import io
 import os
+import traceback
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
@@ -51,6 +52,7 @@ async def rebrand_endpoint(file: UploadFile = File(...)):
     try:
         rebranded = rebrand_presentation(prs)
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Erreur lors du rebranding : {e}")
 
     output = io.BytesIO()
